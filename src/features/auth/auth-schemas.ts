@@ -86,6 +86,12 @@ export const signupSchema = z.object({
     .max(DISPLAY_NAME_MAX_LENGTH, message("auth.validation.displayNameTooLong")),
 });
 
+/**
+ * Profile setup on /welcome (FR-AUTH-10): the username and display name with
+ * exactly the sign-up rules, as the API's ProfileSetupDto picks them from SignupDto.
+ */
+export const profileSetupSchema = signupSchema.pick({ username: true, displayName: true });
+
 /** What the login form holds while editing. */
 export type LoginFormInput = z.input<typeof loginSchema>;
 /** Normalised login data, ready for POST /auth/login. */
@@ -94,3 +100,7 @@ export type LoginFormValues = z.output<typeof loginSchema>;
 export type SignupFormInput = z.input<typeof signupSchema>;
 /** Normalised sign-up data, ready for POST /auth/signup. */
 export type SignupFormValues = z.output<typeof signupSchema>;
+/** What the /welcome form holds while editing. */
+export type ProfileSetupFormInput = z.input<typeof profileSetupSchema>;
+/** Normalised profile data, ready for POST /auth/profile-setup. */
+export type ProfileSetupFormValues = z.output<typeof profileSetupSchema>;

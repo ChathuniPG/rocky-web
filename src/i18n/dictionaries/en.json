@@ -430,6 +430,10 @@
       "description": "Create an account to share short videos and photos.",
       "switchPrompt": "Already have an account?",
       "switchLink": "Log in"
+    },
+    "welcome": {
+      "title": "Choose your username",
+      "description": "One last step: pick the name people will find you by on R.O.C.K.Y."
     }
   },
   "auth": {
@@ -474,6 +478,12 @@
         "failed": "Google sign-in didn’t work or was cancelled. Please try again.",
         "accountExists": "This email already has an account with a password. Log in with your email and password instead."
       }
+    },
+    "welcome": {
+      "signedInAs": "Signed in with Google as {email}",
+      "submit": "Continue",
+      "useAnotherAccount": "Use a different account",
+      "loadError": "We couldn’t load your sign-in details"
     },
     "validation": {
       "emailRequired": "Enter your email address.",

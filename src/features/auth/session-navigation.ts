@@ -44,9 +44,45 @@ export function completeSignIn(
   successMessage: string,
   location: DocumentLocation = window.location,
 ): void {
+  loadReturnPath(successMessage, "next", location);
+}
+
+/**
+ * The step after a Google user created their profile on /welcome (FR-AUTH-10):
+ * like {@link completeSignIn}, but the return path is the `returnTo` parameter
+ * the API set when it redirected to /welcome (design.md 3.8).
+ */
+export function completeProfileSetup(
+  successMessage: string,
+  location: DocumentLocation = window.location,
+): void {
+  loadReturnPath(successMessage, "returnTo", location);
+}
+
+/** Why /welcome has nothing to set up (see map-profile-setup-error.ts). */
+export type WelcomeExitReason = "profileExists" | "sessionExpired";
+
+/**
+ * Leaves /welcome when there is nothing to set up: the home page if the
+ * profile exists already, /login if the session is over. `replace`, not
+ * `assign`: Back would otherwise return to /welcome, which would redirect
+ * forward again.
+ */
+export function leaveWelcome(
+  reason: WelcomeExitReason,
+  location: Pick<Location, "replace"> = window.location,
+): void {
+  location.replace(reason === "profileExists" ? "/" : "/login");
+}
+
+function loadReturnPath(
+  successMessage: string,
+  returnParam: "next" | "returnTo",
+  location: DocumentLocation,
+): void {
   queueToastAfterReload(successMessage);
   // Read at submit time instead of via useSearchParams, which would need a
   // Suspense boundary around the whole form under cacheComponents.
-  const next = new URLSearchParams(location.search).get("next");
-  location.assign(getSafeRedirectPath(next));
+  const returnPath = new URLSearchParams(location.search).get(returnParam);
+  location.assign(getSafeRedirectPath(returnPath));
 }

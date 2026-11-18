@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { loginSchema, signupSchema } from "./auth-schemas";
+import { loginSchema, profileSetupSchema, signupSchema } from "./auth-schemas";
 import { RESERVED_USERNAMES } from "./reserved-usernames";
 
 const VALID_SIGNUP = {
@@ -134,5 +134,55 @@ describe("loginSchema", () => {
     expect(result.error?.issues.map((issue) => issue.message)).toEqual(
       expect.arrayContaining(["auth.validation.emailRequired", "auth.validation.passwordRequired"]),
     );
+  });
+});
+
+describe("profileSetupSchema", () => {
+  it("accepts the API's suggestion as is", () => {
+    expect(profileSetupSchema.parse({ username: "alice", displayName: "Alice Smith" })).toEqual({
+      username: "alice",
+      displayName: "Alice Smith",
+    });
+  });
+
+  it("normalises like sign-up: trims and lowercases the username, trims the name", () => {
+    expect(
+      profileSetupSchema.parse({ username: " Alice.B_1 ", displayName: "  Alice B  " }),
+    ).toEqual({ username: "alice.b_1", displayName: "Alice B" });
+  });
+
+  it("ignores fields that only sign-up has", () => {
+    const result = profileSetupSchema.parse({
+      username: "alice",
+      displayName: "Alice",
+      email: "alice@example.com",
+      password: "secret123",
+    });
+    expect(result).toEqual({ username: "alice", displayName: "Alice" });
+  });
+
+  it.each([
+    ["", "auth.validation.usernameRequired"],
+    ["al", "auth.validation.usernameTooShort"],
+    ["a".repeat(31), "auth.validation.usernameTooLong"],
+    ["alice smith", "auth.validation.usernameCharacters"],
+    ["alice-smith", "auth.validation.usernameCharacters"],
+  ])("rejects the username %j with %s", (username, message) => {
+    const result = profileSetupSchema.safeParse({ username, displayName: "Alice" });
+    expect(result.error?.issues[0]?.message).toBe(message);
+  });
+
+  it("rejects a reserved username", () => {
+    const [reserved] = RESERVED_USERNAMES;
+    const result = profileSetupSchema.safeParse({ username: reserved, displayName: "Alice" });
+    expect(result.error?.issues[0]?.message).toBe("auth.validation.usernameReserved");
+  });
+
+  it.each([
+    ["   ", "auth.validation.displayNameRequired"],
+    ["a".repeat(51), "auth.validation.displayNameTooLong"],
+  ])("rejects the display name %j with %s", (displayName, message) => {
+    const result = profileSetupSchema.safeParse({ username: "alice", displayName });
+    expect(result.error?.issues[0]?.message).toBe(message);
   });
 });
