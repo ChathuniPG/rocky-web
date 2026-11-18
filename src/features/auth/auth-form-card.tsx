@@ -19,7 +19,7 @@ type AuthFormCardProps = {
 
 /**
  * Card around the login and sign-up forms: heading, short description, the
- * form, and a link to the other form. A server component; only the form and
+ * form, a link to the other form and the privacy page. A server component; only the form and
  * the link are client components. The text is passed as translation keys and
  * rendered by <TranslatedText />, so it follows a language switch (FR-SET-03).
  * The heading key also sets the tab title in the active language.
@@ -52,6 +52,16 @@ export function AuthFormCard({
           <AuthSwitchLink href={switchHref}>
             <TranslatedText id={switchLinkKey} />
           </AuthSwitchLink>
+        </p>
+        <p className="text-sm">
+          {/* A plain <a>: /privacy is a static file served by Nginx, not a Next.js
+              route, so client-side navigation would only reach the 404 page. */}
+          <a
+            href="/privacy"
+            className="rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring active:opacity-80"
+          >
+            <TranslatedText id="common.privacy" />
+          </a>
         </p>
       </CardContent>
     </Card>

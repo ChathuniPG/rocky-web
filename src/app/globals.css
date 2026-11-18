@@ -57,6 +57,18 @@
   --input: #8f879f;
   --ring: #7c3aed;
   --radius: 0.625rem;
+
+  /*
+   * "Continue with Google" (FR-AUTH-09): Google's sign-in button branding
+   * prescribes these colours, so they are not derived from the brand values.
+   * Hover and press add Google's 8% / 12% state layer of the text colour.
+   * text/surface 16.5 (12.9 when pressed), border/card 4.5.
+   */
+  --google-surface: #ffffff;
+  --google-foreground: #1f1f1f;
+  --google-border: #747775;
+  --google-surface-hover: color-mix(in oklab, var(--google-surface), var(--google-foreground) 8%);
+  --google-surface-active: color-mix(in oklab, var(--google-surface), var(--google-foreground) 12%);
 }
 
 .dark,
@@ -88,6 +100,13 @@
   --border: #2e2645;
   --input: #6b6185;
   --ring: #a78bfa;
+
+  /* Google's dark-theme button: text/surface 14.5 (10.9 when pressed), border/card 5.6. */
+  --google-surface: #131314;
+  --google-foreground: #e3e3e3;
+  --google-border: #8e918f;
+  --google-surface-hover: color-mix(in oklab, var(--google-surface), var(--google-foreground) 8%);
+  --google-surface-active: color-mix(in oklab, var(--google-surface), var(--google-foreground) 12%);
 }
 
 @theme inline {
@@ -119,6 +138,11 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-google-surface: var(--google-surface);
+  --color-google-surface-hover: var(--google-surface-hover);
+  --color-google-surface-active: var(--google-surface-active);
+  --color-google-foreground: var(--google-foreground);
+  --color-google-border: var(--google-border);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);

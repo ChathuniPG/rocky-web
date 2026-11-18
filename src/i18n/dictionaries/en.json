@@ -6,7 +6,8 @@
     "comingSoon": "Coming soon",
     "retry": "Try again",
     "cancel": "Cancel",
-    "characterCount": "{count} of {max} characters used"
+    "characterCount": "{count} of {max} characters used",
+    "privacy": "Privacy"
   },
   "errors": {
     "network": "Can’t reach the server. Check your connection and try again.",
@@ -465,6 +466,10 @@
     "signup": {
       "submit": "Create account",
       "success": "Welcome to R.O.C.K.Y., {name}!"
+    },
+    "google": {
+      "continue": "Continue with Google",
+      "or": "or"
     },
     "validation": {
       "emailRequired": "Enter your email address.",
