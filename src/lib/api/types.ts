@@ -14,6 +14,10 @@ export type ApiPaths = paths;
 /** The API's standard error body (design.md 5.1). */
 export type ApiErrorBody = ApiSchemas["ErrorResponseDto"];
 export type User = ApiSchemas["UserResponseDto"];
+/** Prefilled /welcome values for a Google user without a profile (GET /auth/profile-setup, FR-AUTH-10). */
+export type ProfileSetup = ApiSchemas["ProfileSetupResponseDto"];
+/** Body of POST /auth/profile-setup: the chosen username and display name (FR-AUTH-10). */
+export type ProfileSetupBody = ApiSchemas["ProfileSetupDto"];
 export type Profile = ApiSchemas["ProfileResponseDto"];
 export type UserSearchResult = ApiSchemas["UserSearchResultDto"];
 export type UserSearchPage = ApiSchemas["UserSearchPageDto"];
