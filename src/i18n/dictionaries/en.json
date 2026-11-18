@@ -469,7 +469,11 @@
     },
     "google": {
       "continue": "Continue with Google",
-      "or": "or"
+      "or": "or",
+      "errors": {
+        "failed": "Google sign-in didn’t work or was cancelled. Please try again.",
+        "accountExists": "This email already has an account with a password. Log in with your email and password instead."
+      }
     },
     "validation": {
       "emailRequired": "Enter your email address.",
