@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { useTranslations } from "@/i18n/i18n-provider";
-import { isSessionExpiredError } from "@/lib/api/errors";
+import { isProfileIncompleteError, isSessionExpiredError } from "@/lib/api/errors";
 
 import { AppShellSkeleton } from "./app-shell-skeleton";
 import { useAuth } from "./auth-provider";
@@ -21,8 +21,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const { user, error } = useAuth();
 
   if (user) return children;
-  // An ended session is already redirecting to /login; keep the skeleton until it does.
-  if (error && !isSessionExpiredError(error)) return <SessionErrorScreen />;
+  // An ended session is already redirecting to /login, and an incomplete Google
+  // profile to /welcome; keep the skeleton until the new page loads.
+  if (error && !isSessionExpiredError(error) && !isProfileIncompleteError(error)) {
+    return <SessionErrorScreen />;
+  }
   return <AppShellSkeleton />;
 }
 

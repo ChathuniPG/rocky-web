@@ -1,4 +1,9 @@
-import { apiErrorFromResponse, NetworkError, SessionExpiredError } from "./errors";
+import {
+  apiErrorFromResponse,
+  isProfileIncompleteError,
+  NetworkError,
+  SessionExpiredError,
+} from "./errors";
 import type { ApiPaths } from "./types";
 
 /*
@@ -143,6 +148,7 @@ type RefreshOutcome = "refreshed" | "expired" | "failed";
 
 let refreshInFlight: Promise<RefreshOutcome> | null = null;
 let sessionExpiredHandler: (() => void) | null = null;
+let profileIncompleteHandler: (() => void) | null = null;
 
 async function performRefresh(): Promise<RefreshOutcome> {
   let response: Response;
@@ -186,6 +192,18 @@ export function setSessionExpiredHandler(handler: () => void): () => void {
   };
 }
 
+/**
+ * Registers what happens when the API answers 403 PROFILE_INCOMPLETE (a Google
+ * user who hasn't chosen a username, FR-AUTH-10): the AuthProvider sends the
+ * user to /welcome. Returns a function that unregisters the handler.
+ */
+export function setProfileIncompleteHandler(handler: () => void): () => void {
+  profileIncompleteHandler = handler;
+  return () => {
+    if (profileIncompleteHandler === handler) profileIncompleteHandler = null;
+  };
+}
+
 async function request(
   method: HttpMethod,
   path: string,
@@ -205,7 +223,13 @@ async function request(
     // temporary outage.
   }
 
-  if (!response.ok) throw await apiErrorFromResponse(response);
+  if (!response.ok) {
+    const error = await apiErrorFromResponse(response);
+    // A 403, not a 401: the session is valid, so nothing is refreshed or retried.
+    // Notified here so any request, not only /auth/me, leads to /welcome.
+    if (isProfileIncompleteError(error)) profileIncompleteHandler?.();
+    throw error;
+  }
   if (response.status === 204) return undefined;
   return response.json();
 }
