@@ -123,7 +123,7 @@ The "Post" navigation item opens a create-post dialog instead of a separate page
 
 ![Frontend route map](docs/diagrams/rocky_frontend_route_map.drawio.svg)
 
-_Figure 5: Frontend route map: routes and layouts of rocky-web_
+_Figure 6: Frontend route map: routes and layouts of rocky-web_
 
 Source layout:
 
@@ -461,4 +461,4 @@ GitHub issues and pull requests that pass CI.
 | [docs/accessibility-audit.md](docs/accessibility-audit.md) | Accessibility and responsive audit: findings, fixes and scores    |
 | [docs/ci.md](docs/ci.md)                                   | GitHub Actions workflow and what it checks                        |
 | [docs/openapi.json](docs/openapi.json)                     | The API contract exported from rocky-api                          |
-| [docs/diagrams/](docs/diagrams/)                           | Editable draw.io SVG diagrams (Figures 1–5)                       |
+| [docs/diagrams/](docs/diagrams/)                           | Editable draw.io SVG diagrams (Figures 1–6)                       |
