@@ -87,6 +87,14 @@ _Dark mode: the same purple and orange palette in the dark theme_
 
 _Sinhala: the whole interface translated, set in Noto Sans Sinhala_
 
+![Login](docs/screenshots/login.png)
+
+_Login: Continue with Google above the email and password form, and the Privacy link_
+
+![Welcome](docs/screenshots/welcome.png)
+
+_Welcome: a first-time Google user picks a username, prefilled with a suggestion_
+
 ## Architecture
 
 R.O.C.K.Y. is a three-tier system on a single EC2 instance. Nginx is the only public entry point
@@ -102,6 +110,7 @@ _Figure 1: System architecture: deployment of R.O.C.K.Y. on a single AWS EC2 ins
 | Route                         | Page                               |
 | ----------------------------- | ---------------------------------- |
 | `/login`, `/signup`           | Authentication (no navigation bar) |
+| `/welcome`                    | Username step for new Google users |
 | `/`                           | Home feed                          |
 | `/search`                     | Search users                       |
 | `/u/[username]`               | Profile (Posts and Saved tabs)     |
@@ -114,13 +123,13 @@ The "Post" navigation item opens a create-post dialog instead of a separate page
 
 ![Frontend route map](docs/diagrams/rocky_frontend_route_map.drawio.svg)
 
-_Figure 5: Frontend route map: routes and layouts of rocky-web_
+_Figure 6: Frontend route map: routes and layouts of rocky-web_
 
 Source layout:
 
 ```text
 src/
-├── app/           routes: (auth) for /login and /signup, (app) for the signed-in pages
+├── app/           routes: (auth) for /login, /signup and /welcome, (app) for the signed-in pages
 ├── components/    shared components; ui/ holds the shadcn/ui components
 ├── features/      feature code: auth, comments, feed, media, messages, navigation,
 │                  notifications, posts, profile, search, settings, users
@@ -191,6 +200,16 @@ More detail: [design.md §7 Frontend Design](docs/design.md#7-frontend-design-ro
 
 - Sign-up and login forms built with react-hook-form and zod, with clear error messages and no
   duplicate submits (FR-AUTH-01–05).
+- Continue with Google on Login and Sign Up (FR-AUTH-09, ADR-015). The button is a plain link to
+  the API, which runs the whole OAuth flow on the server and sets the same cookies as a password
+  login, so the browser never handles a Google or Firebase token. The user returns to the page
+  they came from. A cancelled or failed sign-in returns to Login with a toast.
+- A first-time Google user picks a username and display name on `/welcome`, prefilled with a
+  suggestion and checked with the sign-up rules (FR-AUTH-10). Until then the API answers
+  `403 PROFILE_INCOMPLETE`, and the app sends the user to `/welcome` once, without a refresh
+  attempt, then back to the page they were on.
+- An email already registered with a password cannot sign in with Google. The user is told to log
+  in with the password, which keeps working (FR-AUTH-11).
 - Client-side route protection. An AuthProvider loads `/auth/me`. On a 401 the API client refreshes
   the session once, shares that one refresh between concurrent requests, and retries the original
   request. Only if the refresh fails is the user sent to `/login?next=<path>`, so sessions outlive
@@ -300,13 +319,14 @@ your values. `.env.local` is never committed.
 The Architecture Decision Records are in [design.md §8](docs/design.md#8-architecture-decision-records).
 These are the ones that shape the frontend:
 
-| ADR                                                                              | Decision                                                                                                 |
-| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| [ADR-003](docs/design.md#adr-003-httponly-cookies-for-token-storage)             | Tokens in httpOnly cookies set by the API. The frontend never reads or stores a token                    |
-| [ADR-004](docs/design.md#adr-004-single-domain-with-nginx-path-based-routing)    | One domain: the browser only calls same-origin `/api/v1`. Nginx in production, a Next.js rewrite locally |
-| [ADR-008](docs/design.md#adr-008-polling-for-new-messages)                       | Messages and badges are polled with TanStack Query's `refetchInterval` instead of WebSockets             |
-| [ADR-013](docs/design.md#adr-013-client-side-route-protection)                   | Route protection on the client, with one silent refresh, so sessions survive ID-token expiry             |
-| [ADR-014](docs/design.md#adr-014-full-page-load-when-the-signed-in-user-changes) | Full page load when the signed-in user changes, so no state carries over between accounts                |
+| ADR                                                                                               | Decision                                                                                                 |
+| ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| [ADR-003](docs/design.md#adr-003-httponly-cookies-for-token-storage)                              | Tokens in httpOnly cookies set by the API. The frontend never reads or stores a token                    |
+| [ADR-004](docs/design.md#adr-004-single-domain-with-nginx-path-based-routing)                     | One domain: the browser only calls same-origin `/api/v1`. Nginx in production, a Next.js rewrite locally |
+| [ADR-008](docs/design.md#adr-008-polling-for-new-messages)                                        | Messages and badges are polled with TanStack Query's `refetchInterval` instead of WebSockets             |
+| [ADR-013](docs/design.md#adr-013-client-side-route-protection)                                    | Route protection on the client, with one silent refresh, so sessions survive ID-token expiry             |
+| [ADR-014](docs/design.md#adr-014-full-page-load-when-the-signed-in-user-changes)                  | Full page load when the signed-in user changes, so no state carries over between accounts                |
+| [ADR-015](docs/design.md#adr-015-google-sign-in-via-server-side-oauth-and-firebase-signinwithidp) | Google sign-in runs on the server; the frontend only links to it and shows the outcome                   |
 
 Further decisions in the implementation:
 
@@ -359,7 +379,7 @@ and Sinhala. After the fixes:
 
 | Suite | Command    | Count                 | Needs                                     |
 | ----- | ---------- | --------------------- | ----------------------------------------- |
-| Unit  | `npm test` | 385 tests in 39 files | Nothing: no API, browser or network calls |
+| Unit  | `npm test` | 458 tests in 45 files | Nothing: no API, browser or network calls |
 
 - **Unit tests** (`*.test.ts`) sit next to the code they test. They cover the logic: form schemas,
   error mapping, cache updates and rollbacks, feed stepping and visibility, video coordination and
@@ -393,7 +413,8 @@ covers this app. In brief:
 5. **Nginx and HTTPS:** rocky-api's `deploy/nginx/rocky.conf` proxies `/api/` to `127.0.0.1:4000`
    and `/` to `127.0.0.1:3000`, with buffering off so streamed pages arrive in chunks. certbot adds
    a Let's Encrypt certificate for `rocky-social.duckdns.org`, redirects HTTP to HTTPS, and the
-   config sends HSTS.
+   config sends HSTS. Nginx also serves the Privacy page at `/privacy` from a static file on the
+   server, `/var/www/rocky-static/privacy.html`, which is not in either repository.
 6. **Redeploy:** `bash deploy/redeploy.sh` pulls (`--ff-only`), runs `npm ci --include=dev`,
    builds, reloads or starts the PM2 app, runs `pm2 save`, and polls
    `http://127.0.0.1:3000/login` until it returns 200 (15 attempts, 2 s apart).
@@ -404,6 +425,11 @@ covers this app. In brief:
   which the server cannot read. With a stored Sinhala preference, signed-out pages briefly show
   English, and `<html lang>` switches to `si` only after hydration. Signed-in pages show a skeleton
   until then.
+- **The Privacy link only works in production.** `/privacy` is a static file served by Nginx, so
+  under `next dev` it opens the 404 page.
+- **Google sign-in needs the API's Google OAuth settings.** Locally it works only when rocky-api
+  has its Google OAuth client configured and `http://localhost:3000/api/v1/auth/google/callback`
+  is registered as a redirect URI in Google Cloud (design.md §3.8).
 - **Polling, not real-time.** New messages, notifications and badge counts arrive on the next poll
   (ADR-008).
 - **The conversation list refetches every loaded page** on each poll, not only the first.
@@ -435,4 +461,4 @@ GitHub issues and pull requests that pass CI.
 | [docs/accessibility-audit.md](docs/accessibility-audit.md) | Accessibility and responsive audit: findings, fixes and scores    |
 | [docs/ci.md](docs/ci.md)                                   | GitHub Actions workflow and what it checks                        |
 | [docs/openapi.json](docs/openapi.json)                     | The API contract exported from rocky-api                          |
-| [docs/diagrams/](docs/diagrams/)                           | Editable draw.io SVG diagrams (Figures 1–5)                       |
+| [docs/diagrams/](docs/diagrams/)                           | Editable draw.io SVG diagrams (Figures 1–6)                       |

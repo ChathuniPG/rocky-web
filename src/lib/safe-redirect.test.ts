@@ -48,7 +48,7 @@ describe("getSafeRedirectPath", () => {
     expect(getSafeRedirectPath("/%2F%2Fevil.com")).toBe("/%2F%2Fevil.com");
   });
 
-  it.each(["/login", "/signup", "/login?next=/settings"])(
+  it.each(["/login", "/signup", "/login?next=/settings", "/welcome", "/welcome?returnTo=%2F"])(
     "falls back to / for the auth page %s",
     (value) => {
       expect(getSafeRedirectPath(value)).toBe("/");

@@ -2,7 +2,9 @@
 export const DEFAULT_REDIRECT_PATH = "/";
 
 // Sending a freshly signed-in user back to an auth page would just bounce them again.
-const AUTH_PATHS = new Set(["/login", "/signup"]);
+// /welcome (the Google profile step, FR-AUTH-10) is only reached on purpose; as a
+// return path it could loop. Same list as rocky-api's safe-redirect check.
+const AUTH_PATHS = new Set(["/login", "/signup", "/welcome"]);
 
 // Control characters (incl. tab and newline) are stripped by URL parsers, so
 // "/\t/evil.com" could become "//evil.com". Reject them outright.

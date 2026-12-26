@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  completeProfileSetup,
   completeSignIn,
   endSessionWithFullReload,
+  leaveWelcome,
   type DocumentLocation,
 } from "./session-navigation";
 
@@ -51,4 +53,56 @@ describe("completeSignIn", () => {
       expect(log).toEqual(["assign /"]);
     },
   );
+});
+
+describe("completeProfileSetup", () => {
+  it("loads the validated returnTo path as a new document", () => {
+    const log: string[] = [];
+    completeProfileSetup("Welcome", fakeLocation(log, "?returnTo=%2Fsettings%3Ftab%3Dx"));
+    expect(log).toEqual(["assign /settings?tab=x"]);
+  });
+
+  it("goes home when returnTo is missing", () => {
+    const log: string[] = [];
+    completeProfileSetup("Welcome", fakeLocation(log));
+    expect(log).toEqual(["assign /"]);
+  });
+
+  it("ignores next, which only login and sign-up use", () => {
+    const log: string[] = [];
+    completeProfileSetup("Welcome", fakeLocation(log, "?next=%2Fsettings"));
+    expect(log).toEqual(["assign /"]);
+  });
+
+  it.each(["/welcome", "/welcome?returnTo=%2F", "//evil.com", "/login"])(
+    "goes home instead of the unsafe returnTo %s",
+    (returnTo) => {
+      const log: string[] = [];
+      completeProfileSetup(
+        "Welcome",
+        fakeLocation(log, `?returnTo=${encodeURIComponent(returnTo)}`),
+      );
+      expect(log).toEqual(["assign /"]);
+    },
+  );
+});
+
+describe("leaveWelcome", () => {
+  /** A fake window.location that records replacements in `log`. */
+  function fakeReplace(log: string[]): Pick<Location, "replace"> {
+    return { replace: (url: string | URL) => void log.push(`replace ${String(url)}`) };
+  }
+
+  // replace, not assign: Back must not return to /welcome and bounce forward again.
+  it("replaces /welcome with the home page when the profile exists", () => {
+    const log: string[] = [];
+    leaveWelcome("profileExists", fakeReplace(log));
+    expect(log).toEqual(["replace /"]);
+  });
+
+  it("replaces /welcome with the login page when the session is over", () => {
+    const log: string[] = [];
+    leaveWelcome("sessionExpired", fakeReplace(log));
+    expect(log).toEqual(["replace /login"]);
+  });
 });

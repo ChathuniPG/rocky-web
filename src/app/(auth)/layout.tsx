@@ -4,7 +4,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { TranslatedText } from "@/i18n/translated-text";
 
 /**
- * Layout for /login and /signup: no navigation (design.md 7.1), just the brand
+ * Layout for /login, /signup and /welcome: no navigation (design.md 7.1), just the brand
  * and a centred card. The language menu and theme toggle stay available
  * before sign-in.
  */

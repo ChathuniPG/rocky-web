@@ -7,17 +7,19 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
 
 import { useTranslations } from "@/i18n/i18n-provider";
-import { api, setSessionExpiredHandler } from "@/lib/api/client";
+import { api, setProfileIncompleteHandler, setSessionExpiredHandler } from "@/lib/api/client";
 import type { User } from "@/lib/api/types";
 import { queueToastAfterReload } from "@/lib/toast-after-reload";
 
 import { authMeQueryKey, fetchCurrentUser } from "./auth-query";
+import { welcomeUrlFor } from "./profile-incomplete";
 import { endSessionWithFullReload } from "./session-navigation";
 import { useAccountLanguage } from "./use-account-language";
 
@@ -39,17 +41,22 @@ export type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function currentPathWithQuery(): string {
+  return `${window.location.pathname}${window.location.search}`;
+}
+
 /** Builds the login URL that brings the user back to where they were. */
 function loginUrlForCurrentPage(): string {
-  const next = `${window.location.pathname}${window.location.search}`;
-  return `/login?next=${encodeURIComponent(next)}`;
+  return `/login?next=${encodeURIComponent(currentPathWithQuery())}`;
 }
 
 /**
  * Loads the signed-in user from /auth/me and shares it with the app (design.md 7.3).
  * Wraps the signed-in routes only. Route protection happens here on the client
  * (ADR-013): if the session can't be refreshed, the user is sent to
- * /login?next=<current path>. The API stays the security boundary.
+ * /login?next=<current path>. A Google user without a profile (403
+ * PROFILE_INCOMPLETE) is sent to /welcome?returnTo=<current path> instead
+ * (FR-AUTH-10). The API stays the security boundary.
  *
  * Ending the session always loads the next page as a new document, so no
  * state of this provider (or anything else) carries over to the next user;
@@ -62,6 +69,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // clearing the cache would otherwise let the query refetch and start a second
   // redirect. The full page load discards this state, so it never outlives the session.
   const [sessionEnded, setSessionEnded] = useState(false);
+  // State updates are async, so several failing requests at once could each start
+  // a navigation; the ref lets only the first one through.
+  const sessionEndingRef = useRef(false);
 
   const userQuery = useQuery({
     queryKey: authMeQueryKey,
@@ -73,6 +83,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const endSession = useCallback(
     (destination: string) => {
+      if (sessionEndingRef.current) return;
+      sessionEndingRef.current = true;
       setSessionEnded(true);
       endSessionWithFullReload(queryClient, destination);
     },
@@ -81,6 +93,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(
     () => setSessionExpiredHandler(() => endSession(loginUrlForCurrentPage())),
+    [endSession],
+  );
+
+  // /welcome lies outside this provider, so it never calls /auth/me and can't
+  // redirect to itself; a full page load starts it fresh (ADR-014).
+  useEffect(
+    () => setProfileIncompleteHandler(() => endSession(welcomeUrlFor(currentPathWithQuery()))),
     [endSession],
   );
 

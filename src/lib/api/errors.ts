@@ -1,20 +1,26 @@
 import type { ApiErrorBody } from "./types";
 
+/** The `code` of a 403 for a signed-in Google user without a profile (design.md 3.5). */
+export const PROFILE_INCOMPLETE_CODE = "PROFILE_INCOMPLETE";
+
 /**
  * An error response from the API, built from its standard error body
  * (design.md 5.1). `apiMessage` keeps the original shape: validation errors
- * (400) return one message per failed rule as an array.
+ * (400) return one message per failed rule as an array. `code` is the optional
+ * machine-readable reason, e.g. {@link PROFILE_INCOMPLETE_CODE}.
  */
 export class ApiError extends Error {
   override readonly name = "ApiError";
   readonly statusCode: number;
   readonly apiMessage: string | string[];
+  readonly code: string | undefined;
 
-  constructor(statusCode: number, apiMessage: string | string[]) {
+  constructor(statusCode: number, apiMessage: string | string[], code?: string) {
     // Error.message must be a string, so arrays are joined for logs and dev tools.
     super(Array.isArray(apiMessage) ? apiMessage.join("; ") : apiMessage);
     this.statusCode = statusCode;
     this.apiMessage = apiMessage;
+    this.code = code;
   }
 
   /** The API's message(s), always as an array. */
@@ -56,6 +62,14 @@ export function isSessionExpiredError(error: unknown): error is SessionExpiredEr
   return error instanceof SessionExpiredError;
 }
 
+/**
+ * Whether `error` is the API's 403 PROFILE_INCOMPLETE: signed in with Google,
+ * but no username chosen yet (FR-AUTH-10). The user belongs on /welcome.
+ */
+export function isProfileIncompleteError(error: unknown): error is ApiError {
+  return isApiError(error, 403) && error.code === PROFILE_INCOMPLETE_CODE;
+}
+
 function isApiErrorBody(value: unknown): value is Pick<ApiErrorBody, "statusCode" | "message"> {
   if (typeof value !== "object" || value === null) return false;
   const { statusCode, message } = value as Record<string, unknown>;
@@ -63,6 +77,12 @@ function isApiErrorBody(value: unknown): value is Pick<ApiErrorBody, "statusCode
     typeof message === "string" ||
     (Array.isArray(message) && message.every((item) => typeof item === "string"));
   return typeof statusCode === "number" && messageIsValid;
+}
+
+// `code` is optional (design.md 5.1); anything that isn't a string is ignored.
+function readCode(body: object): string | undefined {
+  const { code } = body as Record<string, unknown>;
+  return typeof code === "string" ? code : undefined;
 }
 
 /**
@@ -77,6 +97,6 @@ export async function apiErrorFromResponse(response: Response): Promise<ApiError
   } catch {
     // Not JSON; fall through to the generic message.
   }
-  if (isApiErrorBody(body)) return new ApiError(body.statusCode, body.message);
+  if (isApiErrorBody(body)) return new ApiError(body.statusCode, body.message, readCode(body));
   return new ApiError(response.status, response.statusText || `HTTP ${response.status}`);
 }

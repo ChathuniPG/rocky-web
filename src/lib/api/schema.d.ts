@@ -75,6 +75,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start Google sign-in (browser redirect)
+         * @description Open in the browser, not with fetch: the response is a redirect to Google.
+         */
+        get: operations["AuthController_startGoogleSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/google/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Google OAuth callback (browser redirect)
+         * @description Called by Google, not by clients. Any other query parameters are ignored. Errors, including rate limiting, are redirects to the login page, never JSON.
+         */
+        get: operations["AuthController_googleCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/profile-setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suggested values for completing a new profile */
+        get: operations["AuthController_getProfileSetup"];
+        put?: never;
+        /** Complete a new profile (choose a username) */
+        post: operations["AuthController_completeProfileSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/me": {
         parameters: {
             query?: never;
@@ -630,6 +688,11 @@ export interface components {
              */
             message: string | string[];
             /**
+             * @description Machine-readable reason, only on errors a client must tell apart. PROFILE_INCOMPLETE (403): signed in, but the profile is not set up yet.
+             * @example PROFILE_INCOMPLETE
+             */
+            code?: string;
+            /**
              * @description Request path without query.
              * @example /api/v1/auth/signup
              */
@@ -651,6 +714,36 @@ export interface components {
              * @example secret123
              */
             password: string;
+        };
+        ProfileSetupResponseDto: {
+            /**
+             * Format: email
+             * @description From the ID token.
+             * @example alice@gmail.com
+             */
+            email: string;
+            /**
+             * @description The Google account name, or the email local part if there is none.
+             * @example Alice Smith
+             */
+            displayName: string;
+            /**
+             * @description A valid username that was free when this response was built.
+             * @example alice
+             */
+            suggestedUsername: string;
+        };
+        ProfileSetupDto: {
+            /**
+             * @description Trimmed and lowercased before validation. Reserved names that collide with routes (e.g. me, search, admin, api, settings) are rejected.
+             * @example alice
+             */
+            username: string;
+            /**
+             * @description Trimmed.
+             * @example Alice
+             */
+            displayName: string;
         };
         HealthResponseDto: {
             /**
@@ -1225,6 +1318,211 @@ export interface operations {
             };
         };
     };
+    AuthController_startGoogleSignIn: {
+        parameters: {
+            query?: {
+                /** @description Same-site path to return to after sign-in. Anything else (other hosts, //, /login, /signup, /welcome) is replaced by "/". */
+                returnTo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to Google's consent screen. */
+            302: {
+                headers: {
+                    /** @description Google authorization URL. */
+                    Location?: string;
+                    /** @description Sets the httpOnly rocky_oauth cookie (path /api/v1/auth/google, 10 minutes). */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed; `message` lists every failed rule. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Rate limit exceeded; see the Retry-After header. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AuthController_googleCallback: {
+        parameters: {
+            query?: {
+                /** @description Set by Google, e.g. access_denied. */
+                error?: unknown;
+                /** @description Must match the rocky_oauth cookie. */
+                state?: unknown;
+                /** @description Authorization code from Google. */
+                code?: unknown;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect into rocky-web. */
+            302: {
+                headers: {
+                    /** @description returnTo for an existing user, /welcome?returnTo=... for a new one, /login?error=google or /login?error=google_account_exists on failure. */
+                    Location?: string;
+                    /** @description Always clears rocky_oauth. On success also sets rocky_id and rocky_refresh, exactly like login. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_getProfileSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileSetupResponseDto"];
+                };
+            };
+            /** @description The account has no email address. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not signed in, or the session is invalid or expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The profile already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Rate limit exceeded; see the Retry-After header. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description A backing service (Firebase or the database) is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AuthController_completeProfileSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileSetupDto"];
+            };
+        };
+        responses: {
+            /** @description Profile created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponseDto"];
+                };
+            };
+            /** @description Invalid or reserved username, invalid display name, or no account email. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Not signed in, or the session is invalid or expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The profile already exists, or the username or email is taken. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Rate limit exceeded; see the Retry-After header. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description A backing service (Firebase or the database) is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     AuthController_me: {
         parameters: {
             query?: never;
@@ -1251,7 +1549,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1366,7 +1664,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1522,7 +1820,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1588,7 +1886,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1818,7 +2116,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1894,7 +2192,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1970,7 +2268,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2046,7 +2344,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2126,7 +2424,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2206,7 +2504,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2358,7 +2656,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2413,7 +2711,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2467,7 +2765,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2532,7 +2830,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2614,7 +2912,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2683,7 +2981,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2818,7 +3116,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2898,7 +3196,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2974,7 +3272,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3050,7 +3348,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3114,7 +3412,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3183,7 +3481,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3261,7 +3559,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3343,7 +3641,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3423,7 +3721,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3497,7 +3795,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The account is disabled. */
+            /** @description The account is disabled, or the profile is not set up yet (`code`: PROFILE_INCOMPLETE). */
             403: {
                 headers: {
                     [name: string]: unknown;
